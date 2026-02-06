@@ -1,4 +1,7 @@
 import customtkinter as ctk
+from datetime import datetime
+from tkcalendar import DateEntry
+import customtkinter as ctk
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -232,32 +235,123 @@ class Painel(BaseScreen):
             ctk.CTkLabel(item, text=f" {texto}", text_color="#374151").pack(side="left")
 
 
+
 class Financeiro(BaseScreen):
     def __init__(self, parent):
         super().__init__(parent, "Financeiro")
 
-        grid = ctk.CTkFrame(self.content_card, fg_color="transparent")
-        grid.pack(padx=25, pady=25)
-
-        dados = [
-            ("Faturamento Mensal", "R$ 25.480", "#22C55E"),
-            ("Despesas", "R$ 9.320", "#EF4444"),
-            ("Lucro Líquido", "R$ 16.160", "#0EA5E9"),
+        # ================= DADOS COM DATA =================
+        self.registros = [
+            {"nome": "Dr. João", "valor": 3200, "tipo": "entrada", "data": "01/02/2026"},
+            {"nome": "Dra. Sintia", "valor": 2100, "tipo": "entrada", "data": "05/02/2026"},
+            {"nome": "Dr. Pedro", "valor": 2600, "tipo": "entrada", "data": "10/02/2026"},
+            {"nome": "Dr. Saulo", "valor": 4100, "tipo": "entrada", "data": "18/02/2026"},
+            {"nome": "Aluguel", "valor": 2500, "tipo": "despesa", "data": "03/02/2026"},
+            {"nome": "Materiais", "valor": 1700, "tipo": "despesa", "data": "12/02/2026"},
         ]
 
-        for i, (label, valor, cor) in enumerate(dados):
-            card = ctk.CTkFrame(
-                grid,
-                fg_color="#F8FAFC",
-                corner_radius=14,
-                width=240,
-                height=120
-            )
-            card.grid(row=0, column=i, padx=12)
+        # ================= CONTAINER =================
+        main = ctk.CTkFrame(self.content_card, fg_color="transparent")
+        main.pack(fill="both", expand=True, padx=25, pady=25)
+        main.grid_columnconfigure((0, 1), weight=1)
 
-            ctk.CTkLabel(card, text=label, text_color="#6B7280").pack(pady=(25, 5))
-            ctk.CTkLabel(card, text=valor, font=ctk.CTkFont(size=20, weight="bold"), text_color=cor).pack()
+        # ================= BLOCO ESQUERDO =================
+        left = ctk.CTkFrame(main, fg_color="transparent")
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 15))
 
+        ctk.CTkLabel(left, text="Relatórios Financeiros",
+                     font=ctk.CTkFont(size=18, weight="bold")).pack(anchor="w")
+
+        # ================= FILTRO DATA =================
+        filtro = ctk.CTkFrame(left, fg_color="transparent")
+        filtro.pack(anchor="w", pady=15)
+
+        ctk.CTkLabel(filtro, text="De:").pack(side="left")
+        self.data_inicio = DateEntry(filtro, width=12, date_pattern="dd/mm/yyyy")
+        self.data_inicio.pack(side="left", padx=10)
+
+        ctk.CTkLabel(filtro, text="Até:").pack(side="left")
+        self.data_fim = DateEntry(filtro, width=12, date_pattern="dd/mm/yyyy")
+        self.data_fim.pack(side="left", padx=10)
+
+        ctk.CTkButton(
+            filtro,
+            text="Filtrar",
+            command=self.aplicar_filtro
+        ).pack(side="left", padx=10)
+
+        # ================= CARD FATURAMENTO =================
+        self.lbl_faturamento = self.criar_card(left, "Faturamento Total", "#0EA5E9")
+        self.lbl_despesas = self.criar_card(left, "Despesas", "#EF4444")
+        self.lbl_lucro = self.criar_card(left, "Lucro Líquido", "#22C55E")
+
+        # ================= BLOCO DIREITO =================
+        self.chart = ctk.CTkFrame(main, fg_color="#FFFFFF", corner_radius=15)
+        self.chart.grid(row=0, column=1, sticky="nsew")
+
+        self.atualizar_dashboard(self.registros)
+
+    # =================================================
+
+    def aplicar_filtro(self):
+        inicio = self.data_inicio.get_date()
+        fim = self.data_fim.get_date()
+
+        filtrados = []
+
+        for r in self.registros:
+            data = datetime.strptime(r["data"], "%d/%m/%Y")
+            if inicio <= data <= fim:
+                filtrados.append(r)
+
+        self.atualizar_dashboard(filtrados)
+
+    # =================================================
+
+    def atualizar_dashboard(self, registros):
+
+        entradas = sum(r["valor"] for r in registros if r["tipo"] == "entrada")
+        despesas = sum(r["valor"] for r in registros if r["tipo"] == "despesa")
+        lucro = entradas - despesas
+
+        self.lbl_faturamento.configure(text=f"R$ {entradas}")
+        self.lbl_despesas.configure(text=f"R$ {despesas}")
+        self.lbl_lucro.configure(text=f"R$ {lucro}")
+
+        for w in self.chart.winfo_children():
+            w.destroy()
+
+        for r in registros:
+            if r["tipo"] == "entrada":
+                row = ctk.CTkFrame(self.chart)
+                row.pack(fill="x", padx=20, pady=8)
+
+                ctk.CTkLabel(row, text=r["nome"], width=100).pack(side="left")
+
+                bar = ctk.CTkProgressBar(row, width=180)
+                bar.set(r["valor"] / entradas if entradas else 0)
+                bar.pack(side="left", padx=10)
+
+                ctk.CTkLabel(row, text=f"R$ {r['valor']}").pack(side="left")
+
+    # =================================================
+
+    def criar_card(self, parent, titulo, cor):
+        card = ctk.CTkFrame(parent, fg_color="#FFFFFF", corner_radius=15)
+        card.pack(fill="x", pady=8)
+
+        ctk.CTkLabel(card, text=titulo, text_color="#6B7280")\
+            .pack(anchor="w", padx=20, pady=(15, 0))
+
+        lbl = ctk.CTkLabel(
+            card,
+            text="R$ 0",
+            font=ctk.CTkFont(size=26, weight="bold"),
+            text_color=cor
+        )
+        lbl.pack(anchor="w", padx=20, pady=(0, 15))
+
+        return lbl
 
 class Agenda(BaseScreen):
     def __init__(self, parent):
